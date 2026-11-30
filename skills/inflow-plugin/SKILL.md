@@ -26,6 +26,7 @@ carries the current developer knowledge base —
 [`build-a-plugin.md`](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/build-a-plugin.md) (build from zero),
 [`run-a-plugin.md`](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/run-a-plugin.md),
 [`dependent-fields.md`](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/dependent-fields.md),
+[`custom-form-renderers.md`](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/custom-form-renderers.md) (code drawer — `npx @inflowenger/ui-compile ./ui`),
 [`sdks.md`](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/sdks.md) (the SDK matrix) and
 [`publishing.md`](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/publishing.md) — plus
 [`plugins/`](https://github.com/Inflowenger/plugin-catalog/tree/main/plugins), an entry per shipped plugin pointing at its
@@ -257,6 +258,13 @@ registered via `inflow-fusion`, a different repo, and are out of scope here.
    [`docs/detached-work.md`](https://github.com/Inflowenger/go-plugin-sdk/blob/main/docs/detached-work.md).
 9. **Build & run**: `go build ./...`, then `go run .`; the SDK logs each subscribed
    subject on startup. Verify by adding the node to a flow and running it.
+
+## Custom drawer (rare — not JSON Forms)
+
+- Prefer `formkit` for almost every action. Code renderer only when JSON Forms cannot
+  express the UI (requires **go-plugin-sdk v0.2.9+**).
+- Compile: `npx @inflowenger/ui-compile ./ui` → `formkit.MustRendererFS` / embed.
+  Always keep `jsonschema` + `jsonui`. See catalog `custom-form-renderers.md`.
 
 ## Known limitations to respect
 

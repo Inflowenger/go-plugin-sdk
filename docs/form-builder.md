@@ -11,6 +11,7 @@ type FormBuilder struct {
     SubmitTo   string `json:"submit_to"`  // optional meta function for live validation
     Jsonui     string `json:"jsonui"`     // the UI Schema (layout / widgets)
     Jsonschema string `json:"jsonschema"` // the JSON Schema (data model / validation)
+    Renderer   *Renderer `json:"renderer,omitempty"` // code UI (v0.2.9+)
 }
 ```
 
@@ -142,6 +143,8 @@ button answers.
 
 ## When the dialog is not a form
 
+> **Requires go-plugin-sdk v0.2.9+** (`FormBuilder.Renderer`, `formkit.RendererFS` / `RendererURL`).
+
 Most dialogs are forms, and everything above builds those with no code involved —
 which is the strongest property a plugin UI can have: nothing to execute, diffable
 in review, generated from one declaration per field.
@@ -232,10 +235,18 @@ export default function mount(ctx) {
 ```
 
 Vue, React, Preact and Svelte all work: hand `ctx.root` to the framework's mount
-function. See
-[`@inflowenger/plugin-sandbox`](https://github.com/Inflowenger/inflow-js/tree/master/packages/plugin-sandbox)
-for the full `ctx` surface, the element allow-list, and the build settings a framework
-bundle needs.
+function.
+
+**Compile** framework guests from your plugin repo (no inflow-js clone):
+
+```sh
+npx @inflowenger/ui-compile ./ui
+```
+
+See [`@inflowenger/plugin-sandbox`](https://github.com/Inflowenger/inflow-js/tree/master/packages/plugin-sandbox)
+for the full `ctx` surface and allow-list;
+[plugin-catalog — custom form renderers](https://github.com/Inflowenger/plugin-catalog/blob/main/docs/custom-form-renderers.md)
+for the end-to-end Go embed workflow.
 
 ### What the guest cannot do
 
