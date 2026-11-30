@@ -140,6 +140,111 @@ node. `Picker` is `Choose` with the error returned instead of handled;
 `NotifKey` constant are the message vocabulary, shared by form-time hints and
 button answers.
 
+## When the dialog is not a form
+
+Most dialogs are forms, and everything above builds those with no code involved —
+which is the strongest property a plugin UI can have: nothing to execute, diffable
+in review, generated from one declaration per field.
+
+Some dialogs are not forms. A query builder, a diff, a connection map, a table of
+rows to pick from, anything that has to measure or draw. Expressing those as JSON
+Schema means inventing a widget vocabulary for each one and shipping it in the host,
+which puts the host on the critical path of every plugin's UI.
+
+So a form may name the **renderer** it wants, and ship JavaScript:
+
+```go
+//go:embed ui/dist/query-builder.js
+var queryUI embed.FS
+
+form := formkit.New("Run query").
+    Add(formkit.TextArea("query", "Query").Required()).
+    Renderer(formkit.MustRendererFS(queryUI, "ui/dist/query-builder.js",
+        formkit.Framework("vue"),
+    )).
+    Build()
+```
+
+The host runs that module in a sandbox and renders what it describes. On the wire it
+is one new optional key on the document you already serve:
+
+```jsonc
+{
+  "jsonschema": "{...}",
+  "jsonui":     "{...}",
+  "renderer":   { "type": "remote", "code": "…", "framework": "vue" }
+}
+```
+
+Omitted — as in every form written before this existed — it reads as `jsonforms` and
+nothing changes.
+
+### Note that the form is still built
+
+`Renderer` adds to a form; it does not replace one. The schema is the data contract
+the guest writes into, and it is the dialog the host draws when the bundle fails to
+load — a blocked CDN, a browser without Workers, a bug in the plugin's own code. Drop
+it and a bad deploy makes the node unconfigurable.
+
+### Two sandboxes
+
+| | `remote` (default) | `iframe` (`formkit.Frame()`) |
+|---|---|---|
+| Where it runs | A Web Worker. No DOM, no cookies, no storage. | A null-origin sandboxed frame. |
+| What the user sees | Host nodes the host built from the guest's description. | The frame's own document. |
+| Host CSS and theme | Inherited — the nodes *are* host nodes. | Copied in by the host, re-injected on change. |
+| Pop-ups, `<select>` | Escape normally. | Clipped at the frame edge. |
+| Real layout, canvas | No. | Yes. |
+
+Prefer `remote`. Reach for `Frame()` only when the guest genuinely needs a real
+document.
+
+### Delivering the bundle
+
+| Helper | Use when |
+|---|---|
+| `formkit.MustRendererFS(fsys, name, …)` | The bundle is compiled in with `go:embed`. **The default choice** — nothing to serve, no CORS, no cache, and the UI can never be a different version from the handlers. |
+| `formkit.RendererFile(path, …)` | Development, so a rebuilt bundle is picked up without a restart. |
+| `formkit.RendererURL(url, …)` + `formkit.IntegrityOf(…)` | The bundle carries a framework runtime and should be cached across calls. |
+
+Options: `Frame()`, `Framework(name)`, `Height(px)`, `Timeout(d)`, `Elements(names…)`,
+`Integrity(hash)`, `ExposeSettings()`.
+
+Always ship `Integrity` with a URL. The sandbox bounds what a guest can *do*; it says
+nothing about whether the bytes are the ones you built.
+
+### Writing the guest
+
+An ES module with a default export, bundled with everything it needs — a sandbox has
+no package resolution:
+
+```js
+export default function mount(ctx) {
+  const button = ctx.document.createElement('button')
+  button.className = 'if-btn'          // the host's class; nothing injected it
+  button.textContent = 'Explain plan'
+  button.addEventListener('click', async () => {
+    const result = await ctx.call('query.explain', { query: ctx.data.query })
+    ctx.notify({ severity: 'success', message: result.plan })
+  })
+  ctx.root.append(button)
+}
+```
+
+Vue, React, Preact and Svelte all work: hand `ctx.root` to the framework's mount
+function. See
+[`@inflowenger/plugin-sandbox`](https://github.com/Inflowenger/inflow-js/tree/master/packages/plugin-sandbox)
+for the full `ctx` surface, the element allow-list, and the build settings a framework
+bundle needs.
+
+### What the guest cannot do
+
+By construction, not by convention: no host DOM, no cookies, no storage, no
+navigation, and **no credentials**. `ctx.call` is its only route outward, and the host
+attaches the settings profile on the way — a guest uses a token it is never handed.
+Leave `ExposeSettings()` off unless the dialog must *display* something from the
+profile.
+
 ## Settings (onboarding) forms
 
 `RequiredParams` registers a plugin-level settings form plus a handler for when the

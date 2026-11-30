@@ -52,6 +52,7 @@ type Form struct {
 	description string
 	submitTo    string
 	sections    []section
+	renderer    *sdkv1.Renderer
 }
 
 // section is one run of fields. An untitled section renders its controls
@@ -78,6 +79,17 @@ func (f *Form) Describe(text string) *Form {
 // sdkv1.Response, unlike the button handlers described on [Field.Lookup].
 func (f *Form) SubmitTo(method string) *Form {
 	f.submitTo = method
+	return f
+}
+
+// Renderer attaches a code renderer, for a dialog that is not a form.
+//
+// The fields declared on this form are still built and still shipped. They are
+// the data contract the guest writes into, and they are what the host draws if
+// the bundle fails to load — so a plugin keeps working through a bad deploy,
+// a blocked CDN or a browser without Workers. See renderer.go.
+func (f *Form) Renderer(renderer *sdkv1.Renderer) *Form {
+	f.renderer = renderer
 	return f
 }
 
@@ -201,6 +213,7 @@ func (f *Form) Build() sdkv1.FormBuilder {
 		SubmitTo:   f.submitTo,
 		Jsonschema: f.Schema(),
 		Jsonui:     f.UI(),
+		Renderer:   f.renderer,
 	}
 }
 
